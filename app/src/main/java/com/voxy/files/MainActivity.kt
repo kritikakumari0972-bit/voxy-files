@@ -80,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
+import com.voxy.files.data.ArchiveRepository
 import com.voxy.files.data.StorageReport
 import com.voxy.files.data.StorageRepository
 import kotlinx.coroutines.Dispatchers
@@ -345,8 +346,42 @@ private fun VoxyFilesApp() {
                         Spacer(Modifier.height(10.dp))
                         ToolCard(
                             icon = { Icon(Icons.Outlined.Description, null, tint = Sky) },
+                            title = "Create ZIP archive",
+                            description = "Compress the selected items, or everything in the current folder, into a ZIP file.",
+                            action = "Create ZIP",
+                            enabled = currentFolder != null && !busy && (selected.isNotEmpty() || entries.isNotEmpty()),
+                            onClick = { inputName = "Archive"; dialog = "zip_create" }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        ToolCard(
+                            icon = { Icon(Icons.Outlined.Folder, null, tint = Brand) },
+                            title = "Extract ZIP archive",
+                            description = "Extract one selected .zip file into a new folder. Unsafe archive paths are rejected.",
+                            action = "Extract selected ZIP",
+                            enabled = currentFolder != null && !busy && selected.size == 1 &&
+                                entries.any { it.uri.toString() == selected.first() && (it.name ?: "").endsWith(".zip", true) },
+                            onClick = {
+                                val archive = entries.firstOrNull { it.uri.toString() == selected.first() }
+                                if (archive != null) {
+                                    scope.launch {
+                                        busy = true
+                                        val result = withContext(Dispatchers.IO) {
+                                            runCatching { ArchiveRepository.extractZip(context.contentResolver, archive, currentFolder!!) }
+                                        }
+                                        result.onSuccess { Toast.makeText(context, "Extracted to ${it.name}", Toast.LENGTH_LONG).show() }
+                                            .onFailure { Toast.makeText(context, it.message ?: "Extraction failed", Toast.LENGTH_LONG).show() }
+                                        selected.clear()
+                                        refresh()
+                                        busy = false
+                                    }
+                                }
+                            }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        ToolCard(
+                            icon = { Icon(Icons.Outlined.Description, null, tint = Sky) },
                             title = "File workspace",
-                            description = "Text and HEX editors, archive tools, APK analysis, database tools and file comparison are planned as separate modules.",
+                            description = "Text and HEX editors, APK analysis, database tools and file comparison are planned as separate modules.",
                             action = "View roadmap",
                             enabled = true,
                             onClick = { dialog = "roadmap" }
@@ -387,6 +422,39 @@ private fun VoxyFilesApp() {
 
         if (dialog != "none") {
             when (dialog) {
+                "zip_create" -> AlertDialog(
+                    onDismissRequest = { dialog = "none" },
+                    title = { Text("Create ZIP archive") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if (selected.isEmpty()) "All items in this folder will be compressed." else "${selected.size} selected item(s) will be compressed.")
+                            OutlinedTextField(value = inputName, onValueChange = { inputName = it },
+                                singleLine = true, label = { Text("Archive name") })
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val parent = folderStack.lastOrNull()
+                            val sources = if (selected.isEmpty()) entries else entries.filter { it.uri.toString() in selected }
+                            if (parent != null) {
+                                scope.launch {
+                                    busy = true
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching { ArchiveRepository.createZip(context.contentResolver, parent, sources, inputName) }
+                                    }
+                                    result.onSuccess { Toast.makeText(context, "Created ${it.name}", Toast.LENGTH_LONG).show() }
+                                        .onFailure { Toast.makeText(context, it.message ?: "ZIP creation failed", Toast.LENGTH_LONG).show() }
+                                    selected.clear()
+                                    dialog = "none"
+                                    refresh()
+                                    busy = false
+                                }
+                            } else dialog = "none"
+                        }) { Text("Create") }
+                    },
+                    dismissButton = { TextButton(onClick = { dialog = "none" }) { Text("Cancel") } }
+                )
+
                 "folder", "file", "rename" -> {
                     val title = when (dialog) {
                         "folder" -> "Create folder"

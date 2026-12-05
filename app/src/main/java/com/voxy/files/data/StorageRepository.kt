@@ -58,6 +58,20 @@ object StorageRepository {
     }
 
     fun copy(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
+        require(!containsUri(source, destination.uri.toString(), HashSet())) {
+            "A folder cannot be copied into itself or one of its subfolders."
+        }
+        return copyInternal(resolver, source, destination)
+    }
+
+    private fun containsUri(item: DocumentFile, targetUri: String, visited: MutableSet<String>): Boolean {
+        val key = item.uri.toString()
+        if (key == targetUri) return true
+        if (!item.isDirectory || !visited.add(key)) return false
+        return item.listFiles().any { containsUri(it, targetUri, visited) }
+    }
+
+    private fun copyInternal(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
         val name = source.name ?: throw IOException("The source has no display name.")
         if (destination.findFile(name) != null) {
             throw IOException("An item named '$name' already exists in the destination.")
@@ -65,7 +79,7 @@ object StorageRepository {
         if (source.isDirectory) {
             val targetDirectory = destination.createDirectory(name)
                 ?: throw IOException("Could not create destination folder '$name'.")
-            source.listFiles().forEach { child -> copy(resolver, child, targetDirectory) }
+            source.listFiles().forEach { child -> copyInternal(resolver, child, targetDirectory) }
             return targetDirectory
         }
 

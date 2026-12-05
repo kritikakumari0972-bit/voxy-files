@@ -260,7 +260,13 @@ private fun VoxyFilesApp() {
                                                 runCatching {
                                                     pending.forEach { source ->
                                                         StorageRepository.copy(context.contentResolver, source, destination)
-                                                        if (action == ClipboardAction.Cut) source.delete()
+                                                    }
+                                                    if (action == ClipboardAction.Cut) {
+                                                        pending.forEach { source ->
+                                                            if (!source.delete()) {
+                                                                throw IllegalStateException("Copied items, but could not remove the original '${source.name}'.")
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }

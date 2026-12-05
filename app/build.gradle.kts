@@ -5,8 +5,8 @@ plugins {
 
 android {
     namespace = "com.voxy.files"
-    // Compose BOM 2026.09 pulls AndroidX artifacts that require API 37.
-    compileSdk = 37
+    // Keep the build on the SDK platform available on GitHub-hosted runners.
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.voxy.files"
@@ -31,9 +31,10 @@ kotlin {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.core:core-ktx:1.19.1")
+    // Pin AndroidX versions compatible with compileSdk 36.
+    implementation(platform("androidx.compose:compose-bom:2025.12.00"))
+    implementation("androidx.activity:activity-compose:1.12.2")
+    implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")

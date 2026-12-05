@@ -5,7 +5,8 @@ plugins {
 
 android {
     namespace = "com.voxy.files"
-    compileSdk = 36
+    // Compose BOM 2026.09 pulls AndroidX artifacts that require API 37.
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.voxy.files"
